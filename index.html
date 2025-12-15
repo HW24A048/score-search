@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>譜面検索（maimai / CHUNITHM / オンゲキ）</title>
+    <style>
+        /* --- 基本レイアウト --- */
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.25rem;
+            color: #222;
+        }
+
+        .maimai-net p {
+            margin: 0;
+            font-weight: bold;
+        }
+
+        .maimai-net a {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 6px 10px;
+            background: #ff66aa;
+            color: #000;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+
+        /* モードタブ */
+        #modeTabs {
+            margin-top: 14px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .mode-btn {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: none;
+            background: #888;
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .mode-btn.active {
+            background: #3b82f6;
+            transform: scale(1.02);
+        }
+
+        /* 検索エリア */
+        #searchBox {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+
+        #query {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            min-width: 180px;
+            font-size: 1rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: none;
+            background: #3b82f6;
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        /* 動的難易度ボタン領域 */
+        #diff-buttons {
+            margin-top: 12px;
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .diff-btn {
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid #bbb;
+            background: #f4f4f4;
+            cursor: pointer;
+        }
+
+        .diff-btn.active {
+            background: #4fa3ff;
+            color: #fff;
+            border-color: #3b82f6;
+        }
+
+        /* 検索結果 */
+        #results {
+            margin-top: 18px;
+            display: grid;
+            gap: 12px;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        }
+
+        .video {
+            background: #fff;
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+            text-align: center;
+        }
+
+        iframe {
+            width: 100%;
+            height: 140px;
+            border-radius: 6px;
+            border: 0;
+        }
+
+        .title {
+            margin-top: 8px;
+            font-size: 0.9rem;
+            color: #111;
+        }
+
+        /* レスポンシブ */
+        @media(max-width:600px) {
+            #searchBox {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            #diff-buttons {
+                justify-content: flex-start;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div>
+            <h1>🎵 譜面検索（maimai / CHUNITHM / オンゲキ）</h1>
+        </div>
+        <div style="display:flex; gap:18px; flex-wrap:wrap;"> <!-- maimaiネット -->
+            <div class="maimai-net">
+                <p>maimaiネット</p> <a href="https://maimaidx.jp/maimai-mobile/" target="_blank" rel="noopener">開く</a>
+            </div> <!-- ★ 追加：CHUNITHMネット -->
+            <div class="maimai-net">
+                <p>CHUNITHMネット</p> <a href="https://new.chunithm-net.com/" target="_blank" rel="noopener"
+                    style="background:#fffb00;">開く</a>
+            </div> <!-- ★ 追加：オンゲキネット -->
+            <div class="maimai-net">
+                <p>オンゲキネット</p> <a href="https://ongeki-net.com/ongeki-mobile/" target="_blank" rel="noopener"
+                    style="background:#44ff66;">開く</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- モード -->
+    <div id="modeTabs">
+        <button class="mode-btn active" data-mode="maimai">maimai</button>
+        <button class="mode-btn" data-mode="chunithm">CHUNITHM</button>
+        <button class="mode-btn" data-mode="ongeki">オンゲキ</button>
+    </div>
+
+    <!-- 検索 -->
+    <div id="searchBox">
+        <input id="query" type="text" placeholder="曲名を入力（例: エンドマークに希望と涙を添えて）">
+        <div class="controls">
+            <button id="searchBtn" class="btn">検索</button>
+            <button id="resetBtn" class="btn" style="background:#6b7280">リセット</button>
+        </div>
+    </div>
+
+    <!-- 動的難易度ボタン -->
+    <div id="diff-buttons"></div>
+
+    <!-- 結果 -->
+    <div id="results"></div>
+
+    <script>
+        /* ===== 設定 ===== */
+        const DIFFICULTY_MAP = {
+            maimai: ["BASIC", "ADVANCED", "EXPERT", "MASTER", "Re:MASTER", "宴"],
+            chunithm: ["BASIC", "ADVANCED", "EXPERT", "MASTER", "WORLD'S END", "ULTIMA"],
+            ongeki: ["BASIC", "ADVANCED", "EXPERT", "MASTER", "LUNATIC", "宴"]
+        };
+
+        const NG_WORDS = ["エロ", "裏垢", "死ね", "殺す", "うんこ", "ちんこ", "まんこ", "sex", "porn", "アダルト", "変態", "暴力"];
+
+        /* ===== 状態 ===== */
+        let currentMode = 'maimai';
+        let activeDiffs = new Set();
+
+        /* ===== DOM ===== */
+        const modeButtons = document.querySelectorAll('.mode-btn');
+        const diffContainer = document.getElementById('diff-buttons');
+        const resultsDiv = document.getElementById('results');
+        const queryInput = document.getElementById('query');
+        const searchBtn = document.getElementById('searchBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        /* ===== イベント ===== */
+        modeButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                modeButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentMode = btn.dataset.mode;
+                activeDiffs.clear();
+                renderDifficultyButtons();
+                // 自動検索（入力がある場合）
+                const q = queryInput.value.trim();
+                if (q) performSearch(q);
+            });
+        });
+
+        searchBtn.addEventListener('click', () => {
+            const q = queryInput.value.trim();
+            if (!q) return;
+            if (containsNGWord(q)) {
+                resultsDiv.innerHTML = "<p style='color:red;font-weight:bold;'>⚠ 不適切ワードが含まれています</p>";
+                return;
+            }
+            performSearch(q);
+        });
+
+        queryInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchBtn.click();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            queryInput.value = '';
+            resultsDiv.innerHTML = '';
+            activeDiffs.clear();
+            renderDifficultyButtons();
+        });
+
+        /* ===== 難易度ボタン描画 ===== */
+        function renderDifficultyButtons() {
+            diffContainer.innerHTML = '';
+            const diffs = DIFFICULTY_MAP[currentMode] || [];
+            diffs.forEach(d => {
+                const b = document.createElement('button');
+                b.className = 'diff-btn';
+                b.textContent = d;
+                b.dataset.diff = d;
+                if (activeDiffs.has(d)) b.classList.add('active');
+                b.addEventListener('click', () => {
+                    if (activeDiffs.has(d)) { activeDiffs.delete(d); b.classList.remove('active'); }
+                    else { activeDiffs.add(d); b.classList.add('active'); }
+                    const q = queryInput.value.trim();
+                    if (q) performSearch(q);
+                });
+                diffContainer.appendChild(b);
+            });
+        }
+
+        /* ===== NGワードチェック ===== */
+        function containsNGWord(text) {
+            const t = text.toLowerCase();
+            return NG_WORDS.some(w => t.includes(w.toLowerCase()));
+        }
+
+        /* ===== 難易度判定（タイトルに書かれている表記で判定） ===== */
+        /* 各モードの難易度ラベルを正規表現で定義 */
+        const DIFF_PATTERNS = {
+            BASIC: /(basic|\bB\b|ベーシック|初級)/i,
+            ADVANCED: /(advanced|adv|アドバンス|中級)/i,
+            EXPERT: /(expert|exp|エキスパート|上級)/i,
+            MASTER: /\bmaster\b|マスター/i,
+            "Re:MASTER": /(re[:\s-]*master|re:master|リマスター)/i,
+            "宴": /宴|UTAGE|うたげ/i,
+            "WORLD'S END": /(world|world'?s end|worlds end|ワールズエンド|ワールドズエンド)/i,
+            ULTIMA: /(ultima|アルティマ|ULTIMA)/i,
+            LUNATIC: /(lunatic|ルナティック|LUNATIC)/i
+        };
+
+        /* matchDifficulty: 動画タイトルが選択されたいずれかの難易度に当てはまるか判定 */
+        function matchDifficulty(title, selectedDiffs) {
+            if (!selectedDiffs || selectedDiffs.size === 0) return true; // 未選択なら常にマッチ（表示）
+            const t = title || '';
+            for (const d of selectedDiffs) {
+                const pat = DIFF_PATTERNS[d];
+                if (!pat) continue;
+                if (pat.test(t)) return true;
+            }
+            return false;
+        }
+
+        /* ===== モード別「他シリーズ除外」判定 ===== */
+        function excludeByMode(title, mode) {
+            const t = title || '';
+            if (mode === 'maimai') {
+                return /chunithm|チュウニズム|オンゲキ|オンゲキ|オンゲキ/i.test(t) ? false : true;
+            } else if (mode === 'chunithm') {
+                return /maimai|マイマイ|舞萌|オンゲキ/i.test(t) ? false : true;
+            } else if (mode === 'ongeki') {
+                return /maimai|マイマイ|舞萌|chunithm|チュウニズム/i.test(t) ? false : true;
+            }
+            return true;
+        }
+
+        /* ===== 描画補助 ===== */
+        function escapeHtml(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        /* ===== 検索処理（フロント） ===== */
+        async function performSearch(q) {
+            if (!q) return;
+            resultsDiv.innerHTML = '検索中…';
+            // サーバに mode を渡す（server.js が mode に応じて検索語を補助します）
+            const fullQuery = q; // フロントでは base+diff を separate にしない（サーバ側でmode付与）
+            const url = `/search?q=${encodeURIComponent(fullQuery)}&mode=${encodeURIComponent(currentMode)}`;
+
+            try {
+                const res = await fetch(url);
+                if (!res.ok) {
+                    resultsDiv.innerHTML = '<p style="color:red">サーバーエラー（検索失敗）</p>';
+                    console.error('search api failed', await res.text());
+                    return;
+                }
+                const data = await res.json();
+                let items = data.results || [];
+
+                // モードによる排除（タイトルベース）
+                items = items.filter(it => excludeByMode(it.title, currentMode));
+
+                // 難易度フィルタ（全モードで適用）
+                if (activeDiffs.size > 0) {
+                    items = items.filter(it => matchDifficulty(it.title, activeDiffs));
+                }
+
+                if (!items || items.length === 0) {
+                    resultsDiv.innerHTML = '<p>該当する譜面が見つかりませんでした。</p>';
+                    return;
+                }
+
+                // 結果表示
+                resultsDiv.innerHTML = '';
+                items.forEach(it => {
+                    const title = escapeHtml(it.title || '');
+                    const vid = it.videoId;
+                    const html = `
+        <div class="video">
+          <iframe src="https://www.youtube.com/embed/${vid}" allowfullscreen></iframe>
+          <div class="title">${title}</div>
+        </div>
+      `;
+                    resultsDiv.insertAdjacentHTML('beforeend', html);
+                });
+
+            } catch (err) {
+                console.error(err);
+                resultsDiv.innerHTML = '<p style="color:red">検索中にエラーが発生しました</p>';
+            }
+        }
+
+        /* 初期化 */
+        renderDifficultyButtons();
+    </script>
+</body>
+
+</html>
